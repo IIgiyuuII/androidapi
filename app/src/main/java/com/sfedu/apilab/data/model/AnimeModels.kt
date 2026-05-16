@@ -6,15 +6,42 @@ import androidx.room.TypeConverters
 import com.sfedu.apilab.data.local.Converters
 import com.google.gson.annotations.SerializedName
 
-// Модели для Retrofit (сетевые ответы)
+// Основные ответы API
 data class AnimeResponse(
-    val data: List<AnimeNetwork>
+    val data: List<AnimeNetwork>,
+    val pagination: Pagination?
+)
+
+data class Pagination(
+    @SerializedName("last_visible_page")
+    val lastVisiblePage: Int,
+    @SerializedName("has_next_page")
+    val hasNextPage: Boolean,
+    @SerializedName("current_page")
+    val currentPage: Int,
+    val items: Items?
+)
+
+data class Items(
+    val count: Int,
+    val total: Int,
+    @SerializedName("per_page")
+    val perPage: Int
 )
 
 data class AnimeDetailResponse(
     val data: AnimeDetailNetwork
 )
 
+data class CharactersResponse(
+    val data: List<CharacterNetwork>
+)
+
+data class RecommendationsResponse(
+    val data: List<RecommendationNetwork>
+)
+
+// Сетевые модели
 data class AnimeNetwork(
     @SerializedName("mal_id")
     val malId: Int,
@@ -54,7 +81,16 @@ data class AnimeDetailNetwork(
     val year: Int?,
     val genres: List<GenreNetwork>?,
     val studios: List<StudioNetwork>?,
-    val images: ImagesNetwork?
+    val images: ImagesNetwork?,
+    val trailer: TrailerNetwork?
+)
+
+data class TrailerNetwork(
+    @SerializedName("youtube_id")
+    val youtubeId: String?,
+    val url: String?,
+    @SerializedName("embed_url")
+    val embedUrl: String?
 )
 
 data class ImagesNetwork(
@@ -80,7 +116,42 @@ data class StudioNetwork(
     val name: String
 )
 
-// Модели для Room (локальная база данных)
+data class CharacterNetwork(
+    val character: CharacterData?,
+    val role: String?,
+    @SerializedName("voice_actors")
+    val voiceActors: List<VoiceActorNetwork>?
+)
+
+data class CharacterData(
+    @SerializedName("mal_id")
+    val malId: Int,
+    val name: String?,
+    val images: CharacterImages?
+)
+
+data class CharacterImages(
+    val jpg: ImageUrlsNetwork?
+)
+
+data class VoiceActorNetwork(
+    val person: PersonData?,
+    val language: String?
+)
+
+data class PersonData(
+    @SerializedName("mal_id")
+    val malId: Int,
+    val name: String?,
+    val images: CharacterImages?
+)
+
+data class RecommendationNetwork(
+    val entry: AnimeNetwork?,
+    val votes: Int?
+)
+
+// Модели для Room
 @Entity(tableName = "anime_list")
 data class AnimeEntity(
     @PrimaryKey
@@ -109,4 +180,26 @@ data class AnimeEntity(
     val studios: List<String>?,
     val isDetailed: Boolean = false,
     val lastUpdated: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "characters")
+data class CharacterEntity(
+    @PrimaryKey
+    val malId: Int,
+    val animeId: Int,
+    val name: String?,
+    val role: String?,
+    val imageUrl: String?,
+    val voiceActorName: String?,
+    val voiceActorLanguage: String?
+)
+
+@Entity(tableName = "recommendations")
+data class RecommendationEntity(
+    @PrimaryKey
+    val malId: Int,
+    val animeId: Int,
+    val title: String?,
+    val imageUrl: String?,
+    val votes: Int?
 )

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sfedu.apilab.data.model.AnimeEntity
+import com.sfedu.apilab.data.model.CharacterEntity
+import com.sfedu.apilab.data.model.RecommendationEntity
 import com.sfedu.apilab.data.repository.AnimeRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +15,8 @@ import kotlinx.coroutines.launch
 
 data class AnimeDetailUiState(
     val anime: AnimeEntity? = null,
+    val characters: List<CharacterEntity> = emptyList(),
+    val recommendations: List<RecommendationEntity> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -26,14 +30,19 @@ class AnimeDetailViewModel(
     val uiState: StateFlow<AnimeDetailUiState> = _uiState.asStateFlow()
 
     init {
+        loadAllData()
+    }
+
+    private fun loadAllData() {
         loadAnimeDetail()
+        loadCharacters()
+        loadRecommendations()
     }
 
     private fun loadAnimeDetail() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
 
-            // Сначала загружаем из кэша
             repository.getAnimeDetail(animeId)?.let { anime ->
                 _uiState.update {
                     it.copy(
@@ -43,7 +52,6 @@ class AnimeDetailViewModel(
                 }
             }
 
-            // Затем обновляем из сети
             try {
                 repository.refreshAnimeDetail(animeId)
                 repository.getAnimeDetail(animeId)?.let { anime ->
@@ -63,6 +71,38 @@ class AnimeDetailViewModel(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    private fun loadCharacters() {
+        viewModelScope.launch {
+            repository.getCharacters(animeId).collect { characters ->
+                _uiState.update { it.copy(characters = characters) }
+            }
+        }
+
+        viewModelScope.launch {
+            try {
+                repository.refreshCharacters(animeId)
+            } catch (e: Exception) {
+                // Игнорируем ошибку, если уже есть кэшированные данные
+            }
+        }
+    }
+
+    private fun loadRecommendations() {
+        viewModelScope.launch {
+            repository.getRecommendations(animeId).collect { recommendations ->
+                _uiState.update { it.copy(recommendations = recommendations) }
+            }
+        }
+
+        viewModelScope.launch {
+            try {
+                repository.refreshRecommendations(animeId)
+            } catch (e: Exception) {
+                // Игнорируем ошибку
             }
         }
     }

@@ -6,10 +6,16 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.sfedu.apilab.data.model.AnimeEntity
+import com.sfedu.apilab.data.model.CharacterEntity
+import com.sfedu.apilab.data.model.RecommendationEntity
 
 @Database(
-    entities = [AnimeEntity::class],
-    version = 1,
+    entities = [
+        AnimeEntity::class,
+        CharacterEntity::class,
+        RecommendationEntity::class
+    ],
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -27,7 +33,9 @@ abstract class AnimeDatabase : RoomDatabase() {
                     context.applicationContext,
                     AnimeDatabase::class.java,
                     "anime_database"
-                ).build()
+                )
+                    .fallbackToDestructiveMigration() // Для обновления версии
+                    .build()
                 INSTANCE = instance
                 instance
             }

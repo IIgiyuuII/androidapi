@@ -1,6 +1,9 @@
 package com.sfedu.apilab.ui.detail
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -11,9 +14,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.sfedu.apilab.data.model.AnimeEntity
+import com.sfedu.apilab.data.model.CharacterEntity
+import com.sfedu.apilab.data.model.RecommendationEntity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,7 +51,11 @@ fun AnimeDetailScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
             } else if (uiState.anime != null) {
-                AnimeDetailContent(anime = uiState.anime!!)
+                AnimeDetailContent(
+                    anime = uiState.anime!!,
+                    characters = uiState.characters,
+                    recommendations = uiState.recommendations
+                )
             }
 
             uiState.error?.let { error ->
@@ -78,13 +88,18 @@ fun AnimeDetailScreen(
 }
 
 @Composable
-fun AnimeDetailContent(anime: AnimeEntity) {
+fun AnimeDetailContent(
+    anime: AnimeEntity,
+    characters: List<CharacterEntity>,
+    recommendations: List<RecommendationEntity>
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
+        // Изображение
         AsyncImage(
             model = anime.largeImageUrl ?: anime.imageUrl,
             contentDescription = anime.title,
@@ -96,6 +111,7 @@ fun AnimeDetailContent(anime: AnimeEntity) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Заголовки
         Text(
             text = anime.title,
             style = MaterialTheme.typography.headlineMedium,
@@ -120,7 +136,7 @@ fun AnimeDetailContent(anime: AnimeEntity) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Основная информация
+        // Информация
         InfoRow("Тип", anime.type)
         InfoRow("Эпизоды", anime.episodes?.toString())
         InfoRow("Статус", anime.status)
@@ -134,80 +150,145 @@ fun AnimeDetailContent(anime: AnimeEntity) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Рейтинги и статистика
+        // Статистика
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceAround
         ) {
-            if (anime.score != null) {
-                StatItem("Оценка", "★ ${anime.score}")
-            }
-            if (anime.rank != null) {
-                StatItem("Ранг", "#${anime.rank}")
-            }
-            if (anime.popularity != null) {
-                StatItem("Популярность", "#${anime.popularity}")
-            }
+            if (anime.score != null) StatItem("Оценка", "★ ${anime.score}")
+            if (anime.rank != null) StatItem("Ранг", "#${anime.rank}")
+            if (anime.popularity != null) StatItem("Популярность", "#${anime.popularity}")
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Дополнительная статистика
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceAround
         ) {
-            if (anime.members != null) {
-                StatItem("Пользователей", formatNumber(anime.members))
-            }
-            if (anime.favorites != null) {
-                StatItem("В избранном", formatNumber(anime.favorites))
-            }
+            if (anime.members != null) StatItem("Пользователей", formatNumber(anime.members))
+            if (anime.favorites != null) StatItem("В избранном", formatNumber(anime.favorites))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // Жанры
         if (anime.genres != null && anime.genres.isNotEmpty()) {
-            Text(
-                text = "Жанры",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Text("Жанры", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = anime.genres.joinToString(", "),
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Text(anime.genres.joinToString(", "), style = MaterialTheme.typography.bodyLarge)
             Spacer(modifier = Modifier.height(16.dp))
         }
 
         // Студии
         if (anime.studios != null && anime.studios.isNotEmpty()) {
-            Text(
-                text = "Студии",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Text("Студии", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = anime.studios.joinToString(", "),
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Text(anime.studios.joinToString(", "), style = MaterialTheme.typography.bodyLarge)
             Spacer(modifier = Modifier.height(16.dp))
         }
 
         // Синопсис
-        Text(
-            text = "Синопсис",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
+        Text("Синопсис", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = anime.synopsis ?: "Нет описания",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Text(anime.synopsis ?: "Нет описания", style = MaterialTheme.typography.bodyMedium)
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Персонажи
+        if (characters.isNotEmpty()) {
+            Text("Персонажи", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(characters) { character ->
+                    CharacterItem(character)
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // Рекомендации
+        if (recommendations.isNotEmpty()) {
+            Text("Рекомендации", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(recommendations) { recommendation ->
+                    RecommendationItem(recommendation)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CharacterItem(character: CharacterEntity) {
+    Card(
+        modifier = Modifier.width(120.dp)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(8.dp)
+        ) {
+            AsyncImage(
+                model = character.imageUrl,
+                contentDescription = character.name,
+                modifier = Modifier
+                    .size(80.dp),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = character.name ?: "Неизвестно",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = character.role ?: "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun RecommendationItem(recommendation: RecommendationEntity) {
+    Card(
+        modifier = Modifier.width(120.dp)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(8.dp)
+        ) {
+            AsyncImage(
+                model = recommendation.imageUrl,
+                contentDescription = recommendation.title,
+                modifier = Modifier
+                    .size(80.dp),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = recommendation.title ?: "Неизвестно",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (recommendation.votes != null) {
+                Text(
+                    text = "👍 ${recommendation.votes}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
     }
 }
 
@@ -225,19 +306,14 @@ fun InfoRow(label: String, value: String?) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.width(120.dp)
             )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Text(text = value, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
 
 @Composable
 fun StatItem(label: String, value: String) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
             style = MaterialTheme.typography.headlineSmall,

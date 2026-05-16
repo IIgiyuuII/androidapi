@@ -50,6 +50,7 @@ object NetworkUtils {
 
         try {
             connectivityManager.registerNetworkCallback(request, callback)
+            // Сразу отправляем текущее состояние
             trySend(isNetworkAvailable(context))
         } catch (e: Exception) {
             trySend(false)
@@ -58,9 +59,7 @@ object NetworkUtils {
         awaitClose {
             try {
                 connectivityManager.unregisterNetworkCallback(callback)
-            } catch (e: Exception) {
-                // Игнорируем ошибки при отписке
-            }
+            } catch (e: Exception) { }
         }
     }.distinctUntilChanged()
 }

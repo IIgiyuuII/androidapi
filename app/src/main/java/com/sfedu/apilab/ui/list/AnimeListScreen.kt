@@ -3,9 +3,11 @@ package com.sfedu.apilab.ui.list
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.sfedu.apilab.data.model.AnimeEntity
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,17 +28,62 @@ fun AnimeListScreen(
     isNetworkAvailable: Boolean
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var showSearch by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(uiState.isRefreshing) {
+        if (!uiState.isRefreshing && uiState.animeList.isNotEmpty()) {
+            listState.animateScrollToItem(0)
+        }
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Топ Аниме") },
-                actions = {
-                    IconButton(onClick = { viewModel.refreshAnimeList() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Обновить")
+            if (showSearch) {
+                SearchTopBar(
+                    query = searchText,
+                    onQueryChange = {
+                        searchText = it
+                        viewModel.onSearchQueryChange(it)
+                    },
+                    onSearch = {
+                        viewModel.searchAnime(searchText)
+                    },
+                    onClose = {
+                        showSearch = false
+                        searchText = ""
+                        viewModel.loadAnimeList()
                     }
-                }
-            )
+                )
+            } else {
+                TopAppBar(
+                    title = { Text("Топ Аниме") },
+                    actions = {
+                        // Показываем статус сети в заголовке
+                        if (!isNetworkAvailable) {
+                            Text(
+                                text = "Офлайн",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(end = 8.dp)
+                            )
+                        }
+                        IconButton(onClick = { showSearch = true }) {
+                            Icon(Icons.Default.Search, contentDescription = "Поиск")
+                        }
+                        IconButton(onClick = {
+                            viewModel.refreshAnimeList()
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(0)
+                            }
+                        }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Обновить")
+                        }
+                    }
+                )
+            }
         }
     ) { padding ->
         Box(
@@ -43,11 +91,13 @@ fun AnimeListScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (!isNetworkAvailable) {
+            // Плашка офлайн-режима теперь всегда сверху
+            if (!isNetworkAvailable && uiState.animeList.isNotEmpty()) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(8.dp),
+                        .padding(8.dp)
+                        .align(Alignment.TopCenter),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
                     )
@@ -64,10 +114,32 @@ fun AnimeListScreen(
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center)
                 )
+            } else if (uiState.animeList.isEmpty() && !uiState.isLoading) {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Ничего не найдено",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    if (!isNetworkAvailable) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Проверьте подключение к интернету",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = if (!isNetworkAvailable) 72.dp else 8.dp)
+                    contentPadding = PaddingValues(
+                        top = if (!isNetworkAvailable) 72.dp else 0.dp,
+                        bottom = 8.dp
+                    )
                 ) {
                     items(
                         items = uiState.animeList,
@@ -105,6 +177,40 @@ fun AnimeListScreen(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchTopBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onClose: () -> Unit
+) {
+    TopAppBar(
+        title = {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text("Поиск аниме...") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = TextFieldDefaults.textFieldColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Refresh, contentDescription = "Закрыть")
+            }
+        },
+        actions = {
+            TextButton(onClick = onSearch) {
+                Text("Поиск")
+            }
+        }
+    )
 }
 
 @Composable

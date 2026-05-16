@@ -1,7 +1,6 @@
 package com.sfedu.apilab
 
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -17,38 +16,31 @@ import com.sfedu.apilab.util.NetworkUtils
 
 class MainActivity : ComponentActivity() {
 
-    companion object {
-        private const val TAG = "MainActivity"
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.d(TAG, "onCreate started")
 
-        try {
-            val database = AnimeDatabase.getDatabase(this)
-            val repository = AnimeRepository(database.animeDao())
+        val database = AnimeDatabase.getDatabase(this)
+        val repository = AnimeRepository(database.animeDao())
 
-            setContent {
-                AnimeAppTheme {
-                    val isNetworkAvailable by NetworkUtils.observeNetworkStatus(this@MainActivity)
-                        .collectAsState(initial = NetworkUtils.isNetworkAvailable(this@MainActivity))
+        setContent {
+            AnimeAppTheme {
+                // Сразу проверяем начальное состояние сети
+                val initialNetworkState = NetworkUtils.isNetworkAvailable(this)
+                val isNetworkAvailable by NetworkUtils.observeNetworkStatus(this)
+                    .collectAsState(initial = initialNetworkState)
 
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
-                        val navController = rememberNavController()
-                        NavGraph(
-                            navController = navController,
-                            repository = repository,
-                            isNetworkAvailable = isNetworkAvailable
-                        )
-                    }
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    val navController = rememberNavController()
+                    NavGraph(
+                        navController = navController,
+                        repository = repository,
+                        isNetworkAvailable = isNetworkAvailable
+                    )
                 }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error in onCreate", e)
         }
     }
 }

@@ -12,7 +12,8 @@ data class AnimeListUiState(
     val animeList: List<AnimeEntity> = emptyList(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val searchQuery: String = ""
 )
 
 class AnimeListViewModel(
@@ -22,6 +23,8 @@ class AnimeListViewModel(
     private val _uiState = MutableStateFlow(AnimeListUiState())
     val uiState: StateFlow<AnimeListUiState> = _uiState.asStateFlow()
 
+    private var isFirstLoad = true
+
     init {
         loadAnimeList()
     }
@@ -30,7 +33,6 @@ class AnimeListViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
 
-            // Наблюдаем за данными из Room
             repository.getAnimeList().collect { animeList ->
                 _uiState.update {
                     it.copy(
@@ -41,8 +43,47 @@ class AnimeListViewModel(
             }
         }
 
-        // Загружаем свежие данные из сети
-        refreshAnimeList()
+        // Загружаем из сети только при первом запуске
+        if (isFirstLoad) {
+            refreshAnimeList()
+            isFirstLoad = false
+        }
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+
+        if (query.isBlank()) {
+            loadAnimeList()
+        } else {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoading = true) }
+                repository.searchAnime(query).collect { animeList ->
+                    _uiState.update {
+                        it.copy(
+                            animeList = animeList,
+                            isLoading = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun searchAnime(query: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            try {
+                repository.searchAnimeOnline(query)
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = "Ошибка поиска: ${e.message}",
+                        isLoading = false
+                    )
+                }
+            }
+        }
     }
 
     fun refreshAnimeList() {
@@ -50,6 +91,7 @@ class AnimeListViewModel(
             _uiState.update { it.copy(isRefreshing = true, error = null) }
             try {
                 repository.refreshAnimeList()
+                _uiState.update { it.copy(isRefreshing = false) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
